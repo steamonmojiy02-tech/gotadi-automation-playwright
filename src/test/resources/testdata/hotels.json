@@ -1,0 +1,10 @@
+[
+  {
+    "destination": "Đà Nẵng",
+    "checkInOffsetDays": 10,
+    "checkOutOffsetDays": 13,
+    "rooms": 1,
+    "adults": 2,
+    "children": 0
+  }
+]

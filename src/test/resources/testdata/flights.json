@@ -1,0 +1,29 @@
+[
+  {
+    "from": "SGN",
+    "to": "HAN",
+    "oneWay": true,
+    "departureOffsetDays": 14,
+    "returnOffsetDays": 0,
+    "adults": 1,
+    "children": 0,
+    "infants": 0,
+    "preferredAirline": "Vietnam Airlines",
+    "sortBy": "earliest",
+    "otherSortOption": "Giá thấp nhất",
+    "note": "Field mở rộng minh họa FAIL_ON_UNKNOWN_PROPERTIES=false"
+  },
+  {
+    "from": "SGN",
+    "to": "DAD",
+    "oneWay": false,
+    "departureOffsetDays": 21,
+    "returnOffsetDays": 25,
+    "adults": 2,
+    "children": 0,
+    "infants": 0,
+    "preferredAirline": "Vietjet Air",
+    "sortBy": "shortest",
+    "otherSortOption": "Giá thấp nhất"
+  }
+]

@@ -1,0 +1,128 @@
+name: Gotadi AutoTest CI
+
+on:
+  schedule:
+    - cron: '0 0 * * *' # 07:00 UTC+7 mỗi ngày
+  workflow_dispatch:
+
+jobs:
+  auth-setup:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [vi, en]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Run Auth Setup (${{ matrix.lang }})
+        env:
+          GOTADI_TEST_USER: ${{ secrets.GOTADI_TEST_USER }}
+          GOTADI_TEST_PASS: ${{ secrets.GOTADI_TEST_PASS }}
+        run: mvn test -DsuiteXmlFile=testng-auth.xml -Dlang=${{ matrix.lang }} -Dheadless=true
+
+      - name: Upload auth session artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auth-state-${{ matrix.lang }}
+          path: target/auth/gotadi-auth-${{ matrix.lang }}.json
+          retention-days: 1
+          if-no-files-found: warn
+
+  playwright-tests:
+    needs: auth-setup
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [vi, en]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Download auth session artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: auth-state-${{ matrix.lang }}
+          path: target/auth/
+        continue-on-error: true
+
+      - name: Run Playwright Tests (${{ matrix.lang }})
+        id: run_tests
+        run: |
+          if mvn test -DsuiteXmlFile=testng.xml -Dlang=${{ matrix.lang }} -Dheadless=true; then
+            echo "SUCCESS" > status-${{ matrix.lang }}.txt
+          else
+            echo "FAILURE" > status-${{ matrix.lang }}.txt
+            exit 1
+          fi
+
+      - name: Upload status file
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: status-${{ matrix.lang }}
+          path: status-${{ matrix.lang }}.txt
+          retention-days: 1
+
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-artifacts-${{ matrix.lang }}
+          path: |
+            target/videos/
+            target/traces/
+            target/allure-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  notify:
+    needs: [playwright-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all status files
+        uses: actions/download-artifact@v4
+        with:
+          pattern: status-*
+          merge-multiple: true
+
+      - name: Build summary
+        id: summary
+        run: |
+          VI_STATUS=$(cat status-vi.txt 2>/dev/null || echo "UNKNOWN")
+          EN_STATUS=$(cat status-en.txt 2>/dev/null || echo "UNKNOWN")
+          echo "summary=VI: ${VI_STATUS} | EN: ${EN_STATUS}" >> "$GITHUB_OUTPUT"
+          echo "VI: ${VI_STATUS} | EN: ${EN_STATUS}"
+
+      - name: Send summary email
+        if: env.MAIL_USERNAME != '' && env.MAIL_APP_PASSWORD != ''
+        env:
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          secure: true
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_APP_PASSWORD }}
+          subject: "[Gotadi AutoTest] ${{ steps.summary.outputs.summary }}"
+          to: ${{ secrets.MAIL_USERNAME }}
+          from: Gotadi AutoTest CI
+          body: |
+            Kết quả chạy CI Gotadi AutoTest:
+            ${{ steps.summary.outputs.summary }}

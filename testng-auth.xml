@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="Gotadi Auth Setup Suite" parallel="none" verbose="1">
+    <listeners>
+        <listener class-name="com.gotadi.listeners.AllureListener"/>
+    </listeners>
+
+    <test name="Auth Setup">
+        <classes>
+            <class name="com.gotadi.tests.AuthSetupTest"/>
+        </classes>
+    </test>
+</suite>
